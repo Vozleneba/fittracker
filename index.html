@@ -1239,11 +1239,13 @@ const tonnage=s=>(s.exercises||[]).reduce((a,e)=>a+e.sets.reduce((b,x)=>b+(+x.kg
 // ===== Стрик: тренировки подряд, если между ними не больше 3 дней (Чт → Вс укладывается)
 const GAP=3;
 const dayDiff=(a,b)=>Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
+// Заморозка стрика: дни из settings.streakFreeze (поездка, болезнь) не считаются пропуском
+function gapDays(a,b){const F=(S.settings&&S.settings.streakFreeze)||[];return dayDiff(a,b)-F.filter(f=>f>a&&f<b).length}
 function streakInfo(sessions=S.sessions){
   const dates=[...new Set(sessions.map(s=>s.date))].sort();
   let cur=0,best=0,prev=null,runStart=null;
-  for(const d of dates){ if(prev&&dayDiff(prev,d)<=GAP)cur++; else {cur=1;runStart=d} best=Math.max(best,cur); prev=d; }
-  const gap=prev?dayDiff(prev,today()):Infinity, alive=gap<=GAP;
+  for(const d of dates){ if(prev&&gapDays(prev,d)<=GAP)cur++; else {cur=1;runStart=d} best=Math.max(best,cur); prev=d; }
+  const gap=prev?gapDays(prev,today()):Infinity, alive=gap<=GAP;
   return {cur:alive?cur:0,best,last:prev,runStart:alive?runStart:null,left:alive?GAP-gap:0,trainedToday:gap===0};
 }
 let flameN=0;
