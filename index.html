@@ -1141,10 +1141,16 @@ const isDeload=s=>isWave(s)?s.week===(s.nw||5):s.week===4;
 const slotDate=(week,day)=>addDays(CYCLE.start,(week-1)*7+PLAN[day].dow);
 const weekOf=d=>Math.min(NW,Math.max(1,Math.floor((new Date(d+"T12:00:00")-new Date(CYCLE.start+"T12:00:00"))/864e5/7)+1));
 const logged=(week,day)=>S.sessions.find(s=>isWave(s)&&(s.cycle||2)===CYCLE.n&&s.week===week&&s.day===day);
+// Пропуск: тренировку недели не сделали, а уже сделана следующая по порядку — или неделя закончилась (суббота прошла).
+// Сделал позже своего дня — это не пропуск: слот считается выполненным, а следующая тренировка — первая несделанная.
+function slotMissed(w,d,t=today()){
+  if(logged(w,d))return false;const i=SEQ.indexOf(d);
+  const later=S.sessions.some(s=>isWave(s)&&(s.cycle||2)===CYCLE.n&&(s.week>w||(s.week===w&&SEQ.indexOf(s.day)>i)));
+  return later||addDays(slotDate(w,SEQ[0]),6)<t}
 function position(){
   if(S.override&&S.override.day) return S.override;
   const t=today();
-  for(let w=weekOf(t);w<=NW;w++) for(const d of SEQ){ if(!logged(w,d)&&slotDate(w,d)>=t) return {day:d,week:w}; }
+  for(let w=1;w<=NW;w++) for(const d of SEQ){ if(!logged(w,d)&&!slotMissed(w,d,t)) return {day:d,week:w}; }
   for(let w=NW;w>=1;w--) for(const d of SEQ){ if(!logged(w,d)) return {day:d,week:w}; }
   return {day:SEQ[0],week:NW,done:true};
 }
@@ -1300,7 +1306,8 @@ function vCalendar(){
     const ds=`${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`,ss=byDate[ds],p=plan[ds];
     let k="",lab="",c="var(--line)",dark=false;
     if(ss){k="done";trained++;const s=ss[0];lab=SHORT[s.day]||"";c=wc(s.week,s.nw||5);dark=s.week===2||s.week===3;}
-    else if(p&&ds>=t){k="plan";lab=SHORT[p.day];c=wc(p.week);}
+    else if(p&&logged(p.week,p.day)){k="";lab="";}
+    else if(p&&(ds>=t||!slotMissed(p.week,p.day,t))){k="plan";lab=SHORT[p.day];c=wc(p.week);}
     else if(p){k="miss";lab=SHORT[p.day];}
     if(p){planned++;if(logged(p.week,p.day))hit++;}
     const inStreak=ss&&st.runStart&&ds>=st.runStart;
@@ -2814,7 +2821,7 @@ function nextCycleCard(pos,t){
 function cycleMap(pos,vw){
   const t=today(),pts=[];
   for(let n=0;n<20;n++){const top=n>=10,w=Math.floor(n/4)+1,d=SEQ[n%4],x=top?40+(n-10)*30:40+(9-n)*30,y=top?52:124;
-    const ss=logged(w,d),dt=slotDate(w,d),st=ss?"done":(w===pos.week&&d===pos.day&&!pos.done)?"next":dt<t?"miss":"fut";pts.push({n,w,d,x,y,st,dt})}
+    const ss=logged(w,d),dt=slotDate(w,d),st=ss?"done":(w===pos.week&&d===pos.day&&!pos.done)?"next":slotMissed(w,d,t)?"miss":"fut";pts.push({n,w,d,x,y,st,dt})}
   const C=w=>`var(--w${w})`,segD=n=>n===9?`M${pts[9].x} ${pts[9].y} C${pts[9].x-44} ${pts[9].y} ${pts[10].x-44} ${pts[10].y} ${pts[10].x} ${pts[10].y}`:`M${pts[n].x} ${pts[n].y} L${pts[n+1].x} ${pts[n+1].y}`;
   let s="";
   s+=`<path d="${segD(0)}${pts.slice(1,19).map((_,k)=>segD(k+1).replace(/^M[^ ]+ [^ ]+/,"")).join("")}" stroke="var(--map-road)" stroke-width="16" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -2850,7 +2857,7 @@ function cycleDial(pos,vw){
   // 6 недель — круг из двух половин по 3 недели: какая видна, зависит от выбранной недели
   const HW=NW>5?3:NW,h0=NW>5&&vw>3?3:0,SEG=ND*HW,STP=360/SEG;let hDone=0;
   for(let n=0;n<SEG;n++){const w=h0+Math.floor(n/ND)+1,d=SEQ[n%ND],ss=logged(w,d),dt=slotDate(w,d);
-    const st=ss?"done":(w===pos.week&&d===pos.day&&!pos.done)?"next":dt<t?"miss":"fut";if(ss)hDone++;
+    const st=ss?"done":(w===pos.week&&d===pos.day&&!pos.done)?"next":slotMissed(w,d,t)?"miss":"fut";if(ss)hDone++;
     const a=(-90+n*STP+STP/2)*Math.PI/180,da=STP*Math.PI/180*.445,wedge=(ra,rb,k)=>{const [x1,y1]=q(a-da*k,rb),[x2,y2]=q(a+da*k,rb),[x3,y3]=q(a+da*k,ra),[x4,y4]=q(a-da*k,ra);return `M${x1} ${y1} A${rb} ${rb} 0 0 1 ${x2} ${y2} L${x3} ${y3} A${ra} ${ra} 0 0 0 ${x4} ${y4}Z`};
     const P=wedge(r0,r1,1),sel=w===vw&&S.hday===d,c=C(w);
     if(st==="next")s+=`<path d="${P}" fill="${c}" class="map-glow"/>`;
@@ -2885,7 +2892,7 @@ function vHome0(pos){
      :`<div class="dt-sum hdet-h" role="button" tabindex="0" data-act="dt" data-k="hdx"><b>${esc(PLAN[sd].title)} · ${DOW[PLAN[sd].dow]} ${dm(sdt)}</b><span><span>${sdt<t?"пропущено":"по плану"}</span>${hint}</span></div><div class="dt-body">${planPreview(sd,vw)}</div>
       ${S.draft?"":`<button class="btn small" data-act="pick" data-day="${sd}" data-week="${vw}" style="align-self:flex-start">Начать эту тренировку</button>`}`)+`</div>`}
   const dt=slotDate(pos.week,pos.day);
-  const when=dt===t?"Сегодня":dt===addDays(t,1)?"Завтра":`${DOW[PLAN[pos.day].dow]}, ${dm(dt)}`;
+  const when=dt<=t?"Сегодня":dt===addDays(t,1)?"Завтра":`${DOW[PLAN[pos.day].dow]}, ${dm(dt)}`;
   const list=d.ex.map(ex=>{const r=rec(ex,pos.week);const warn=r.hints.some(h=>h.t==="warn");
     const kg=r.kg==null?"подбор":`${kgLabel(ex.bw&&r.id!=="vrow",r.kg)}${kgUnit(ex.bw&&r.id!=="vrow",r.kg)}`;
     return `<li><span>${esc(r.name)}</span><span class="num ${warn?"warn":r.adapt>0?"up":r.adapt<0?"down":""}">${r.adapt?(r.adapt>0?"↑ ":"↓ "):""}${ex.w[pos.week-1][0]}× ${kg}</span></li>`}).join("");
