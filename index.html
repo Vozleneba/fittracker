@@ -1213,8 +1213,17 @@ function rec(ex,week){
         const qs=e.sets.map(x=>x.rir).filter(x=>x!=null&&x!=="").map(Number),q=qs.length?qs[qs.length-1]:(e.rir!=null&&e.rir!==""?+e.rir:null);
         const atTop=e.sets.filter(x=>+x.kg===top),fails=atTop.filter(x=>(+x.reps||0)<llo-1).length;
         let adj=0;if(minR>=lhi&&(q==null||q>rb))adj=ex.inc;else if(fails>atTop.length/2||(q!=null&&q<ra-1))adj=-ex.inc;
-        const off=Math.max(-planKg*.2,Math.min(planKg*.2,(top-lp)+adj));nk=Math.max(ex.inc,Math.round((planKg+Math.round(off/ex.inc)*ex.inc)*10)/10);
-        why=`прошлый раз ${fmt(top)} кг: ${adj>0?"план закрыт с запасом":adj<0?"не дотянул до плана":"по плану"} (${dm(L.s.date)})`;
+        if(llo===lo&&lhi===hi){
+          // тот же диапазон повторов, что в прошлый раз: двойная прогрессия от реального веса, а не от плановой ступеньки.
+          // Вес растёт, только когда все подходы дошли до верха диапазона
+          // все подходы на верх диапазона и не в отказ (запас ≥ нижней границы недели − 1) → +шаг
+          const up=minR>=lhi&&(q==null||q>=ra-1);adj=up?ex.inc:adj>0?0:adj;
+          nk=Math.max(ex.inc,Math.round((top+adj)*10)/10);
+          why=`прошлый раз ${fmt(top)} кг × ${e.sets.map(x=>+x.reps||0).join("/")}: ${adj>0?`все подходы до ${lhi} — прибавляем вес`:adj<0?"не дотянул до диапазона — чуть легче":`держи вес, пока все подходы не дойдут до ${lhi}`} (${dm(L.s.date)})`;
+        }else{
+          const off=Math.max(-planKg*.2,Math.min(planKg*.2,(top-lp)+adj));nk=Math.max(ex.inc,Math.round((planKg+Math.round(off/ex.inc)*ex.inc)*10)/10);
+          why=`прошлый раз ${fmt(top)} кг: ${adj>0?"план закрыт с запасом":adj<0?"не дотянул до плана":"по плану"} (${dm(L.s.date)})`;
+        }
       }
       if(nk!==planKg){r.kg=nk;r.adapt=nk>planKg?1:-1;
         r.main={t:nk>planKg?"up":"hold",text:`План ${sets}×${lo===hi?lo:lo+"–"+hi}: ${fmt(planKg)} → ${fmt(nk)} кг`};
