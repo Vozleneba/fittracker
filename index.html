@@ -2101,6 +2101,30 @@ function foodCard(sel){
       :`<div class="rir">После 10+ дней записей питания и веса трекер посчитает твою реальную поддержку калорий.</div>`}
   </section>`;
 }
+// ===== Автокоррекция калорий: сверяем недельный тренд веса со съеденным и предлагаем ±ккал (раз в неделю)
+const PACE_PCT={cut:{soft:-.5,std:-.75,fast:-1},gain:{lean:.25,fast:.5},recomp:{_:-.25},keep:{_:0}};
+function kcalAdvice(){
+  const ft=S.settings&&S.settings.foodTarget,p=(S.settings&&S.settings.profile)||{};if(!ft)return null;
+  const t=today(),E=wEntries(),a=wAvg(E,addDays(t,-13),addDays(t,-7)),b=wAvg(E,addDays(t,-6),t);
+  if(!a||!b||a.n<3||b.n<3)return {wait:"weights"};
+  const fd=[...Array(14)].map((_,i)=>dayDoc(addDays(t,-13+i))).filter(x=>x.food&&+x.food.kcal>800);
+  if(fd.length<7)return {wait:"food",n:fd.length};
+  const goal=p.goal||"cut",G=PACE_PCT[goal]||PACE_PCT.cut,tgt=G[p.pace]??G.std??G.lean??G._??0;
+  const intake=fd.reduce((s,x)=>s+ +x.food.kcal,0)/fd.length,dw=b.avg-a.avg,rate=dw/a.avg*100,tdee=intake-dw*7700/7;
+  const want=tdee+b.avg*tgt/100*7700/7,floor=p.sex==="f"?1200:1500;
+  let delta=Math.round(Math.max(-250,Math.min(250,want-ft.kcal))/10)*10;
+  const ok=Math.abs(rate-tgt)<=.2||Math.abs(delta)<75,newK=Math.max(floor,ft.kcal+delta);delta=newK-ft.kcal;
+  return {ok,rate,tgt,intake:Math.round(intake),tdee:Math.round(tdee/10)*10,n:fd.length,a:a.avg,b:b.avg,delta,newK,newC:Math.max(60,Math.round((ft.c+delta/4)/5)*5),ft}}
+function kcalAdjCard(){
+  const A=kcalAdvice();if(!A||A.wait)return A?`<div class="rir" style="padding:0 4px">Подстройка калорий по весу включится, когда ${A.wait==="food"?`будет хотя бы 7 дней с записанной едой за 2 недели (сейчас ${A.n})`:"будет хотя бы 3 взвешивания на этой и на прошлой неделе"}.</div>`:"";
+  const wk=weekStart(today()),done=S.settings.kcalAdj&&S.settings.kcalAdj.wk===wk?S.settings.kcalAdj:null,sg=x=>(x>0?"+":x<0?"−":"")+fmt(Math.abs(Math.round(x*100)/100));
+  const head=`<div class="eyebrow">Коррекция калорий · раз в неделю ${qh("Сравниваю средний вес за последние 7 дней с предыдущими 7 и сколько ты в среднем ел. Из этого видно твой реальный расход — и сколько есть, чтобы идти в выбранном темпе. Шаг не больше 250 ккал за раз, белок и жиры не трогаю — меняются углеводы.\nСчитаются только дни с записанной едой — чем полнее записи, тем точнее.")}</div>
+    <div class="rir">Вес за неделю: ${fmt(Math.round(A.a*10)/10)} → ${fmt(Math.round(A.b*10)/10)} кг (${sg(A.rate)}%, цель ${sg(A.tgt)}%) · ешь ≈ ${A.intake.toLocaleString("ru-RU")} ккал (${A.n} дн. с записями) → расход ≈ ${A.tdee.toLocaleString("ru-RU")}</div>`;
+  if(done)return `<section class="card" style="display:flex;flex-direction:column;gap:6px">${head}<div class="rir"><b>${done.act==="apply"?`Применено: ${done.from} → ${done.to} ккал`:"На этой неделе норму оставили"}</b> · следующая проверка с понедельника</div></section>`;
+  if(A.ok)return `<section class="card" style="display:flex;flex-direction:column;gap:6px">${head}<div class="w-verdict" data-t="up">Темп в норме — норму не меняем.</div></section>`;
+  return `<section class="card" style="display:flex;flex-direction:column;gap:8px">${head}
+    <div class="w-verdict" data-t="${A.delta<0?"warn":"up"}">${A.delta<0?"Вес уходит медленнее цели":"Вес уходит быстрее цели"} — предлагаю <b>${A.ft.kcal.toLocaleString("ru-RU")} → ${A.newK.toLocaleString("ru-RU")} ккал</b> (углеводы ${A.ft.c} → ${A.newC} г).</div>
+    <div class="me-row"><button class="btn small" data-act="kadj" data-v="apply" style="margin:0">Применить</button><button class="link" data-act="kadj" data-v="skip">Оставить как есть</button></div></section>`}
 function vActivity(){
   const t=today(),sel=S.actDate||t,d=dayDoc(sel),g=goal(),ws=weekStart(sel);
   const days=[...Array(7)].map((_,i)=>addDays(ws,i)),mx=Math.max(g*1.25,...days.map(x=>dayDoc(x).steps||0));
@@ -2110,6 +2134,7 @@ function vActivity(){
   return `<h1 data-accent style="font:700 22px var(--display)">Тело и активность</h1>
   <div class="datebar"><button data-act="actd" data-d="-1" aria-label="Предыдущий день">‹</button><b>${lbl}</b><button data-act="actd" data-d="1" aria-label="Следующий день" ${sel>=t?"disabled":""}>›</button></div>
   ${weightCard(sel)}
+  ${sel===t?kcalAdjCard():""}
   ${mealsCard(sel)}
   <section class="card" style="display:flex;flex-direction:column;gap:12px">
     <div class="st-top"><div class="eyebrow">Шаги</div><button class="st-goal" data-act="stgoal">Норма ${g.toLocaleString("ru-RU")} ✎</button></div>
@@ -3210,6 +3235,9 @@ document.addEventListener("click",ev=>{
     if(a==="stset"){const v=parseInt($("#st-in").value,10);if(!(v>=0)){toast("Впиши число шагов");return}doc.steps=v}else doc.steps=(doc.steps||0)+ +b.dataset.n;
     saveDay(doc).then(()=>{render();if(doc.steps>=goal())toast("Норма шагов закрыта")})}
   else if(a==="tgwipe"){S.confirmDel=null;tgWipe()}
+  else if(a==="kadj"){const A=kcalAdvice();if(!A||A.wait)return;const st={...(S.settings||{})},wk=weekStart(today());
+    if(b.dataset.v==="apply"){st.foodTarget={...A.ft,kcal:A.newK,c:A.newC};st.kcalAdj={wk,act:"apply",from:A.ft.kcal,to:A.newK}}else st.kcalAdj={wk,act:"skip"};
+    S.settings=st;saveSettings().then(()=>{render();toast(b.dataset.v==="apply"?`Норма: ${A.newK} ккал`:"Оставили как есть")})}
   else if(a==="lkcopy"){const v=$("#lk-key").value;try{navigator.clipboard.writeText(v).then(()=>toast("Ключ скопирован"),()=>{$("#lk-key").select();toast("Выдели и скопируй вручную")})}catch(e){$("#lk-key").select()}}
   else if(a==="lkreset"){S.confirmDel=null;cloudApi("loginkeyreset").then(j=>{S.loginKeyVal=j.key;render();toast("Новый ключ готов — старый больше не работает")}).catch(e=>toast("Не получилось: "+(e&&e.message||e)))}
   else if(a==="lkin"){const v=String(($("#lk-in")||{}).value||"").trim().toLowerCase();if(!/^[0-9a-f]{64}$/.test(v)){toast("Это не похоже на ключ — скопируй его целиком");return}setLoginKey(v);S.loginBad=0;toast("Подключаю…");setTimeout(()=>location.reload(),300)}
