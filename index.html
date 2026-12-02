@@ -1071,7 +1071,7 @@ const I18N=(()=>{
     finally{obs&&obs.takeRecords();busy=false}}
   function start(){if(obs)return;obs=new MutationObserver(run);obs.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS})}
   // canvas (карточка для сторис) и буфер обмена (отчёт тренеру)
-  try{const P=CanvasRenderingContext2D.prototype;for(const f of ["fillText","strokeText","measureText"]){const o=P[f];P[f]=function(t,...a){return o.call(this,typeof t==="string"?tr(t):t,...a)}}}catch(e){}
+  try{const P=CanvasRenderingContext2D.prototype;for(const f of ["fillText","strokeText","measureText"]){const o=P[f];P[f]=function(t,...a){return o.call(this,typeof t==="string"&&[...t].length>1?tr(t):t,...a)}}}catch(e){}
   try{const cb=navigator.clipboard;if(cb&&cb.writeText){const o=cb.writeText.bind(cb);cb.writeText=t=>o(typeof t==="string"?String(t).split("\n").map(tr).join("\n"):t)}}catch(e){}
   function set(l){LANG=["ru","uk","en"].includes(l)?l:"ru";LI=LANG==="en"?1:0;document.documentElement.lang=LANG;
     try{localStorage.setItem("ft-lang",LANG)}catch(e){}done=new WeakMap();start();run()}
@@ -2391,11 +2391,11 @@ function vActivity(){
 const STORY_W=["#1fe08f","#1fe08f","#ffc414","#ff7614","#ff3a2e","#5c82ff","#ff3d8b"];
 const FLAME_OUT="M52 4c6 18-4 28-14 40-9 11-18 22-18 40a30 30 0 0 0 60 0c0-15-7-25-14-34 1 9-2 16-9 19 3-22-1-45-5-65z";
 const FLAME_IN="M50 62c3 10-3 15-7 21-3 4-5 8-5 13a12 12 0 0 0 24 0c0-8-4-12-7-16 0 5-2 7-4 8 1-9 0-17-1-26z";
-function runLen(date){const ds=[...new Set(S.sessions.map(s=>s.date))].filter(d=>d<=date).sort();let n=0,prev=null;for(const d of ds){n=prev&&dayDiff(prev,d)<=GAP?n+1:1;prev=d}return n}
+function runLen(date){const ds=[...new Set(S.sessions.map(s=>s.date))].filter(d=>d<=date).sort();let n=0,prev=null;for(const d of ds){n=prev&&gapDays(prev,d)<=GAP?n+1:1;prev=d}return n}
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function fit(c,t,max,size,weight,fam){let s=size;do{c.font=`${weight} ${s}px ${fam}`;if(c.measureText(t).width<=max)break;s-=4}while(s>20);return s}
-function ell(c,t,max){if(c.measureText(t).width<=max)return t;while(t.length>1&&c.measureText(t+"…").width>max)t=t.slice(0,-1);return t+"…"}
-function spaced(c,t,x,y,sp,align){const w=[...t].reduce((a,ch)=>a+c.measureText(ch).width+sp,-sp);let cx=align==="right"?x-w:x;for(const ch of t){c.fillText(ch,cx,y);cx+=c.measureText(ch).width+sp}}
+function ell(c,t,max){t=I18N.tr(t);if(c.measureText(t).width<=max)return t;while(t.length>1&&c.measureText(t+"…").width>max)t=t.slice(0,-1);return t+"…"}
+function spaced(c,t,x,y,sp,align){t=I18N.tr(t);const w=[...t].reduce((a,ch)=>a+c.measureText(ch).width+sp,-sp);let cx=align==="right"?x-w:x;for(const ch of t){c.fillText(ch,cx,y);cx+=c.measureText(ch).width+sp}}
 async function storyFonts(){try{await Promise.all(["700 120px Unbounded","700 60px 'JetBrains Mono'","500 40px 'JetBrains Mono'","700 40px Manrope","600 32px Manrope"].map(f=>document.fonts.load(f)))}catch(e){}}
 function storyData(s){const st=statsOf(s),p=prevSame(s),pt=p?statsOf(p).tonnage:0;return {st,pt,dl:pt?Math.round((st.tonnage/pt-1)*100):null,acc:STORY_W[s.nw===6?wci(s.week,6):Math.min(5,s.week||1)],Wk:isWave(s)?tplOf(s).W[s.week]:null,
   title:(TITLES[s.day]||s.day).toUpperCase(),tn:st.tonnage.toLocaleString("ru-RU").replace(/\u00a0/g," "),sn:runLen(s.date)}}
