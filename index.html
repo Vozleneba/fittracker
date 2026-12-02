@@ -516,6 +516,7 @@ h1[data-accent]{color:var(--wk-ink)}
 .zone .ring span{position:relative}
 .zone b{display:block;font-size:16px}
 .zone p{margin:4px 0 0;font-size:13.5px;color:var(--muted)}
+.nf-list{display:grid;gap:8px;margin-top:8px}.nf-row{display:flex;gap:8px;align-items:center}.nf-row .toggle{flex:1}.nf-row .toggle span{display:grid;gap:2px}.nf-row .toggle small{font-size:12px;font-weight:500;color:var(--muted)}.nf-row select{flex:none;width:auto;min-width:84px}
 .toggle{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);text-align:left;width:100%}
 .toggle i{flex:none;width:40px;height:24px;border-radius:12px;background:var(--line);position:relative;transition:background .2s}
 .toggle i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
@@ -1972,7 +1973,7 @@ function mealEditor(){const E=S.mEdit,FD=allFoods(),T=planVal(E.plan),O=planVal(
     <div class="me-row"><button class="btn ghost" data-act="mecancel" style="margin:0;flex:1">Отмена</button><button class="btn" data-act="mesave" style="margin:0;flex:1">Сохранить</button></div>
   </div>`}
 // ===== Еда вне плана: фото / описание / штрихкод
-const FX_SRC={photo:"фото · оценка ИИ",text:"описание · оценка ИИ",barcode:"штрихкод · этикетка",manual:"вручную"};
+const FX_SRC={voice:"голосовое в боте · оценка ИИ",photo:"фото · оценка ИИ",text:"описание · оценка ИИ",barcode:"штрихкод · этикетка",manual:"вручную"};
 function fxCloud(){return typeof cloudApi==="function"&&typeof cloudOn==="function"&&cloudOn()}
 function recalcFood(doc){const d=doc.date;S.daily[d]=doc;const auto=!doc.food||!doc.food.kcal||doc.food.src==="plan";
   if(auto){const s2=mealSum(d);if(s2.n||s2.x)doc.food={kcal:s2.k,p:s2.p,f:s2.f,c:s2.c,src:"plan"};else delete doc.food}return doc}
@@ -2167,7 +2168,7 @@ function vActivity(){
     </ol>
     <div class="row-in" style="margin-top:10px"><input id="hk-url" readonly value="${esc(tgStepsUrl())}" aria-label="Шаблон ссылки"><button class="btn small" data-act="hkcopy">Копировать</button></div>
     <p class="foot" style="margin-top:8px">Ссылка личная — не публикуй её. Повторный запуск в тот же день просто обновит число, меньшее значение не перезапишет большее.</p>
-  </div></div>${tgLoginCard()}${tgReadKeyCard()}${tgWipeCard()}`;
+  </div></div>${notifyCard()}${tgLoginCard()}${tgReadKeyCard()}${tgWipeCard()}`;
 }
 
 // ===== Карточка для сторис (canvas 1080×1920)
@@ -2838,6 +2839,7 @@ function render(){
   $("#app").innerHTML=S.view==="workout"?vWorkout():S.view==="history"?vHistory():S.view==="calendar"?vCalendar():S.view==="summary"?vSummary():S.view==="ready"?vReady():S.view==="next"?vNext():S.view==="activity"?vActivity():S.view==="prog"?vProg():S.view==="ob"?vOnboard():S.view==="story"?vStory():S.view==="hedit"?vHistEdit():S.view==="calc"?vCalc():vHome(pos);
   if(S.view==="story")requestAnimationFrame(renderStory);
 }
+setInterval(()=>{try{nfSync()}catch(e){}},15000);
 function renderSafe(){ if(S.view!=="workout"&&S.view!=="ready"&&S.view!=="hedit"&&S.view!=="calc") render(); }
 
 function nextCycleCard(pos,t){
@@ -3238,6 +3240,11 @@ document.addEventListener("click",ev=>{
   else if(a==="kadj"){const A=kcalAdvice();if(!A||A.wait)return;const st={...(S.settings||{})},wk=weekStart(today());
     if(b.dataset.v==="apply"){st.foodTarget={...A.ft,kcal:A.newK,c:A.newC};st.kcalAdj={wk,act:"apply",from:A.ft.kcal,to:A.newK}}else st.kcalAdj={wk,act:"skip"};
     S.settings=st;saveSettings().then(()=>{render();toast(b.dataset.v==="apply"?`Норма: ${A.newK} ккал`:"Оставили как есть")})}
+  else if(a==="nfon"||a==="nft"){const st={...(S.settings||{})},N={...nfCfg()};
+    if(a==="nfon"){N.on=!N.on;try{N.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/Berlin"}catch(e){}
+      if(N.on){try{const W=window.Telegram&&Telegram.WebApp;if(W&&W.requestWriteAccess&&W.isVersionAtLeast&&W.isVersionAtLeast("6.9"))W.requestWriteAccess(()=>{})}catch(e){}}}
+    else{const k=b.dataset.k;N[k]=N[k]===false?NF_DEF[k]:false}
+    st.notify=N;S.settings=st;saveSettings().then(()=>{nfSync(true);render();if(a==="nfon")toast(N.on?"Напоминания включены":"Напоминания выключены")})}
   else if(a==="lkcopy"){const v=$("#lk-key").value;try{navigator.clipboard.writeText(v).then(()=>toast("Ключ скопирован"),()=>{$("#lk-key").select();toast("Выдели и скопируй вручную")})}catch(e){$("#lk-key").select()}}
   else if(a==="lkreset"){S.confirmDel=null;cloudApi("loginkeyreset").then(j=>{S.loginKeyVal=j.key;render();toast("Новый ключ готов — старый больше не работает")}).catch(e=>toast("Не получилось: "+(e&&e.message||e)))}
   else if(a==="lkin"){const v=String(($("#lk-in")||{}).value||"").trim().toLowerCase();if(!/^[0-9a-f]{64}$/.test(v)){toast("Это не похоже на ключ — скопируй его целиком");return}setLoginKey(v);S.loginBad=0;toast("Подключаю…");setTimeout(()=>location.reload(),300)}
@@ -3362,6 +3369,7 @@ function onIn(ev){
   const t=ev.target,k=t.dataset.in;if(!k)return;
   if(k==="rqtext"){if(S.ready)S.ready.text=t.value;return}
   if(k==="pe"){peInput(t);return}
+  if(k==="nfh"){const st={...(S.settings||{})};st.notify={...nfCfg(),[t.dataset.k]:+t.value};S.settings=st;saveSettings().then(()=>toast("Сохранено"));return}
   if(k==="ob"&&S.ob){S.ob.a[t.dataset.k]=t.value;clearTimeout(onIn.obT);onIn.obT=setTimeout(()=>{const id=t.id,pos=t.selectionStart;render();const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}},700);return}
   if(k==="obc"&&S.ob){S.ob.consent=t.checked;render();return}
   if(k==="peq"&&S.pe){S.pe.q=t.value;const r=$("#pe-res");if(r)r.innerHTML=peResHtml(S.pe.pick);const c=$("#pe-cust");if(c)c.textContent="+ своё упражнение «"+(t.value||"…")+"»";return}
@@ -3494,6 +3502,37 @@ function tgReadKey(){
   if(!S._rkReq&&cloudOn()){S._rkReq=1;cloudApi("readkey").then(j=>{if(j&&j.key){S.readKey=j.key;render()}else S._rkReq=0}).catch(()=>{S._rkReq=0})}
   return "загружаю ключ…";
 }
+// ===== Напоминания от бота: настройки в settings.notify, план ближайших тренировок — в meta/notify (его читает бот)
+const NF_DEF={on:false,train:9,weigh:8,prot:19};
+const nfCfg=()=>({...NF_DEF,...((S.settings&&S.settings.notify)||{})});
+function nfPlan(){
+  const t=today(),out=[],P=position();if(P.done||!CYCLE||!CYCLE.start)return out;
+  const doneToday=S.sessions.some(s=>isWave(s)&&String(s.date||"").slice(0,10)===t);
+  let started=false,prev=null,prevPlan=null;
+  for(let w=1;w<=NW;w++)for(const d of SEQ){
+    if(!started){if(w===P.week&&d===P.day)started=true;else continue}
+    if(logged(w,d))continue;
+    const pd=slotDate(w,d);let dt;
+    if(prev==null){dt=pd>t?pd:(doneToday?addDays(t,1):t)}
+    else{const gap=Math.max(1,dayDiff(prevPlan,pd));dt=pd>prev?pd:addDays(prev,gap)}
+    if(dayDiff(t,dt)>10)return out;
+    const W=WEEKS[w]||{};
+    out.push({d:dt,t:`${TITLES[d]||d} · неделя ${w}${W.name?" «"+W.name+"»":""}`,s:W.base?`База ${W.base} (${W.rir}) · изоляция ${W.iso} · отдых ${W.rest}`:""});
+    prev=dt;prevPlan=pd}
+  return out}
+function nfSync(force){
+  if(S.store!=="db"||!S.db)return;const N=nfCfg();if(!N.on)return;
+  const plan=nfPlan(),key=JSON.stringify(plan);if(!force&&S._nfKey===key)return;S._nfKey=key;
+  S.db.doc("meta/notify").set({plan,at:new Date().toISOString()}).catch(()=>{S._nfKey=null})}
+function notifyCard(){
+  if(!cloudOn())return "";const N=nfCfg();
+  const hrs=(k)=>`<select data-in="nfh" data-k="${k}" aria-label="Час">${Array.from({length:18},(_,i)=>i+6).map(h=>`<option value="${h}"${+N[k]===h?" selected":""}>${String(h).padStart(2,"0")}:00</option>`).join("")}</select>`;
+  const row=(k,lbl,hint)=>`<div class="nf-row"><button class="toggle" data-act="nft" data-k="${k}" aria-pressed="${N[k]!==false}"><i></i><span>${lbl}<small>${hint}</small></span></button>${N[k]!==false?hrs(k):""}</div>`;
+  return `<div class="card pos dt" data-open="${S.dt.nf?1:0}"><div class="dt-sum" role="button" tabindex="0" data-act="dt" data-k="nf">Напоминания от бота${N.on?" · вкл":""}</div><div class="dt-body">
+    <button class="toggle" data-act="nfon" aria-pressed="${!!N.on}" style="margin-top:12px"><i></i>Присылать напоминания в Telegram</button>
+    ${N.on?`<div class="nf-list">${row("train","Тренировка","в день тренировки: что сегодня и схема недели")}${row("weigh","Взвешивание","если вес за день ещё не записан")}${row("prot","Еда и белок","если еда не записана или белка не хватает ≥30 г")}</div>`:""}
+    <p class="foot" style="margin-top:8px">Еду можно присылать боту прямо в чат — фото, текстом («рис 100 г + тунец») или голосовым. Он посчитает КБЖУ и добавит в «Вне плана» за сегодня.</p>
+  </div></div>`}
 function tgReadKeyCard(){
   if(!cloudOn()) return "";
   return `<div class="card pos dt" data-open="${S.dt.rk?1:0}"><div class="dt-sum" role="button" tabindex="0" data-act="dt" data-k="rk">Доступ для Claude (только чтение)</div><div class="dt-body">
