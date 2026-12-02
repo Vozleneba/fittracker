@@ -913,6 +913,11 @@ button.plate[data-now="1"] small::after{content:" •";color:var(--wk)}
 .pe-type[data-t=base]{color:var(--leaf);border-color:color-mix(in srgb,var(--leaf) 50%,var(--line))}
 .pe-kg{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}.pe-kg input{width:70px;padding:6px 8px;text-align:center}
 .pe-top{display:flex;gap:8px;align-items:flex-start}.pe-top .pe-n{flex:1;min-width:0}.pe-mv{display:flex;gap:4px;flex:none}.pe-mv button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--muted);font-size:14px}.pe-mv .d{color:#ff5a4e}
+.pe-mv .pe-grip{touch-action:none;cursor:grab;display:grid;place-items:center;color:var(--text,inherit);opacity:.75}
+.pe-ex.pe-drag{position:relative;z-index:6;transition:none!important;box-shadow:0 10px 28px rgba(0,0,0,.45);border-color:var(--wk,var(--leaf));cursor:grabbing}
+.pe-ex.pe-sh{transition:transform .16s ease}
+body.pe-dragging{user-select:none;-webkit-user-select:none}
+
 .pe-dact{display:flex;gap:14px}
 .pe-pick{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--leaf) 40%,var(--line))}
 .pe-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.pe-chips button{flex:none;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--muted);font:600 12px var(--sans,system-ui)}
@@ -1099,9 +1104,16 @@ function loadProgram(pg){pg=pg&&pg.days&&pg.days.length?pg:(NW===6?defProg3():DE
   for(const D of pg.days){PLAN[D.key]={title:D.title,sub:D.sub||"",dow:D.dow,ex:D.ex.map(exFromData)};SEQ.push(D.key);TITLES[D.key]=D.title;if(typeof SHORT!=="undefined")SHORT[D.key]=D.title}
   snapBase();applyCycle(CYCLE_DOC);return true}
 let CYCLE_DOC=null;
+// Без сохранённого цикла: неделя 1 начинается с воскресенья той недели, когда заполнена анкета/начата программа
+function defCycleStart(){const st=S&&S.settings,c=st&&st.consent;
+  let base=c?iso(new Date(c)):null;
+  const ws=(S&&S.sessions||[]).filter(isWave).map(x=>String(x.date||"").slice(0,10)).filter(Boolean).sort();
+  if(ws[0]&&(!base||ws[0]<base))base=ws[0];
+  if(!base)base=st&&st.program?today():"2026-10-11";
+  const d=new Date(base+"T12:00:00");d.setDate(d.getDate()-d.getDay());return iso(d)}
 function applyCycle(doc){
   CYCLE_DOC=doc&&doc.n?doc:null;
-  const c=CYCLE_DOC||{n:2,start:"2026-10-11"},nw=c.nw===6?6:5;
+  const c=CYCLE_DOC||{n:(S&&S.sessions||[]).some(x=>isWave(x)&&!x.cycle)?2:1,start:defCycleStart()},nw=c.nw===6?6:5;
   CYCLE={n:c.n,start:c.start,end:addDays(c.start,(nw-1)*7+5)};
   if(nw!==NW){setTpl(nw);if(!(S.settings&&S.settings.program)){PROG_SIG="";loadProgram(null);return}}
   for(const d of SEQ)for(const ex of PLAN[d].ex){
@@ -1147,7 +1159,7 @@ const logged=(week,day)=>S.sessions.find(s=>isWave(s)&&(s.cycle||2)===CYCLE.n&&s
 function slotMissed(w,d,t=today()){
   if(logged(w,d))return false;const i=SEQ.indexOf(d);
   const later=S.sessions.some(s=>isWave(s)&&(s.cycle||2)===CYCLE.n&&(s.week>w||(s.week===w&&SEQ.indexOf(s.day)>i)));
-  return later||addDays(slotDate(w,SEQ[0]),6)<t}
+  return later||(!(w===1&&!CYCLE_DOC)&&addDays(slotDate(w,SEQ[0]),6)<t)}
 function position(){
   if(S.override&&S.override.day) return S.override;
   const t=today();
@@ -2738,6 +2750,30 @@ function obHandle(a,b){const O=S.ob;if(!O)return false;
     const pg=obProgram(A);st.program=pg;S.settings=st;loadProgram(pg);S.ob=null;S.view="prog";S.pe={pg:clone(pg),pick:null,q:"",m:""};
     saveSettings().then(()=>{render();window.scrollTo(0,0);toast("Готово! Впиши веса, с которых начинаешь, или оставь пустыми — подберёшь на тренировке")},()=>toast("Не удалось сохранить"));return true}
   return false}
+// ===== Редактор программы: порядок упражнений — зажать «⠿» и перетащить
+(function(){let D=null,raf=0;
+  const haptic=()=>{try{const h=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.HapticFeedback;if(h)h.selectionChanged();else if(navigator.vibrate)navigator.vibrate(8)}catch(e){}};
+  const pageY=y=>y+window.scrollY;
+  function layout(){if(!D)return;const dy=D.py-D.py0;D.item.style.transform=`translateY(${dy}px)`;
+    const c=D.mids[D.from]+dy;let to=D.from;
+    for(let i=D.from+1;i<D.mids.length;i++)if(c>D.mids[i]-D.H*0.0)to=i;
+    for(let i=D.from-1;i>=0;i--)if(c<D.mids[i])to=i;
+    if(to!==D.to){D.to=to;haptic()}
+    D.items.forEach((el,i)=>{if(i===D.from)return;const sh=(D.from<i&&i<=D.to)?-D.H:(D.to<=i&&i<D.from)?D.H:0;el.style.transform=sh?`translateY(${sh}px)`:""})}
+  function autoScroll(){raf=0;if(!D)return;const m=70,v=D.cy<m?-(m-D.cy)/4:D.cy>innerHeight-m?(D.cy-(innerHeight-m))/4:0;
+    if(v){const before=scrollY;scrollBy(0,v);if(scrollY!==before){D.py=pageY(D.cy);layout()}raf=requestAnimationFrame(autoScroll)}}
+  document.addEventListener("pointerdown",ev=>{const g=ev.target.closest&&ev.target.closest(".pe-grip");if(!g||!S.pe)return;ev.preventDefault();
+    const item=g.closest(".pe-ex"),items=[...item.parentElement.querySelectorAll(":scope>.pe-ex")],R=items.map(x=>x.getBoundingClientRect());
+    const gap=R.length>1?Math.max(0,R[1].top-R[0].bottom):8,from=items.indexOf(item);
+    D={di:+g.dataset.d,from,to:from,item,items,H:R[from].height+gap,mids:R.map(r=>pageY(r.top+r.height/2)),py0:pageY(ev.clientY),py:pageY(ev.clientY),cy:ev.clientY,id:ev.pointerId};
+    items.forEach((el,i)=>{if(i!==from)el.classList.add("pe-sh")});item.classList.add("pe-drag");document.body.classList.add("pe-dragging");
+    try{g.setPointerCapture(ev.pointerId)}catch(e){}haptic()},{passive:false});
+  document.addEventListener("pointermove",ev=>{if(!D||ev.pointerId!==D.id)return;ev.preventDefault();D.cy=ev.clientY;D.py=pageY(ev.clientY);layout();if(!raf)raf=requestAnimationFrame(autoScroll)},{passive:false});
+  function end(ev){if(!D||(ev&&ev.pointerId!==D.id))return;const {di,from,to,items}=D;D=null;if(raf){cancelAnimationFrame(raf);raf=0}
+    document.body.classList.remove("pe-dragging");items.forEach(el=>{el.classList.remove("pe-sh","pe-drag");el.style.transform=""});
+    if(to!==from&&S.pe&&S.pe.pg.days[di]){const L=S.pe.pg.days[di].ex,[x]=L.splice(from,1);L.splice(to,0,x);render()}}
+  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
+})();
 function vProg(){
   if(!S.pe)S.pe={pg:clone(curProgram()),pick:null,q:"",m:""};
   const P=S.pe.pg;
@@ -2745,8 +2781,8 @@ function vProg(){
     <div class="pe-dh"><input class="pe-title" value="${esc(D.title)}" data-in="pe" data-f="title" data-d="${di}" aria-label="Название дня" placeholder="Название дня">
       <select data-in="pe" data-f="dow" data-d="${di}" aria-label="День недели">${DOW_FULL.map((n,i)=>`<option value="${i}" ${+D.dow===i?"selected":""}>${n}</option>`).join("")}</select></div>
     <input class="pe-sub" value="${esc(D.sub||"")}" data-in="pe" data-f="sub" data-d="${di}" placeholder="Мышцы, например: грудь · плечи · трицепс" aria-label="Описание дня">
-    <div class="pe-list">${D.ex.map((e,ei)=>`<div class="pe-ex">
-      <div class="pe-top"><div class="pe-n"><b>${esc(e.name)}</b><span>${peSummary(e)} · прибавка ${fmt(e.inc)} кг</span></div><span class="pe-mv"><button data-act="pemv" data-d="${di}" data-e="${ei}" data-k="-1" aria-label="Выше">↑</button><button data-act="pemv" data-d="${di}" data-e="${ei}" data-k="1" aria-label="Ниже">↓</button><button class="d" data-act="pedel" data-d="${di}" data-e="${ei}" aria-label="Убрать">×</button></span></div>
+    <div class="pe-list">${D.ex.map((e,ei)=>`<div class="pe-ex" data-ei="${ei}">
+      <div class="pe-top"><div class="pe-n"><b>${esc(e.name)}</b><span>${peSummary(e)} · прибавка ${fmt(e.inc)} кг</span></div><span class="pe-mv">${D.ex.length>1?`<button class="pe-grip" data-d="${di}" data-e="${ei}" aria-label="Зажми и перетащи, чтобы поменять порядок" title="Перетащить"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="3" r="1.4"/><circle cx="9.5" cy="3" r="1.4"/><circle cx="4.5" cy="7" r="1.4"/><circle cx="9.5" cy="7" r="1.4"/><circle cx="4.5" cy="11" r="1.4"/><circle cx="9.5" cy="11" r="1.4"/></svg></button>`:""}<button class="d" data-act="pedel" data-d="${di}" data-e="${ei}" aria-label="Убрать">×</button></span></div>
       <div class="pe-ctl">
         <button class="pe-type" data-act="petype" data-d="${di}" data-e="${ei}" data-t="${e.type}">${e.type==="base"?"База":"Изоляция"}</button>
         <button class="pe-type pe-pm" data-act="pemode" data-d="${di}" data-e="${ei}" data-on="${e.prog?1:0}">${PROG_NAMES[peMode(e)]}</button>
