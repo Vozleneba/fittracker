@@ -316,7 +316,7 @@ h1[data-accent]{color:var(--wk-ink)}
 /* story */
 .story-wrap{display:flex;justify-content:center}
 .story-wrap[data-t="sticker"] #story-img{aspect-ratio:1080/860;width:100%;background:repeating-conic-gradient(#3a3f48 0 25%,#2a2e35 0 50%) 0 0/24px 24px}
-#story-img{width:min(100%,340px);aspect-ratio:9/16;border-radius:20px;background:var(--surface-2);box-shadow:0 20px 50px -24px var(--wk);border:1px solid var(--wk-line);object-fit:cover}
+#story-img{width:min(100%,340px);aspect-ratio:9/16;border-radius:20px;background:repeating-conic-gradient(#3a3f48 0 25%,#2a2e35 0 50%) 0 0/24px 24px;box-shadow:0 20px 50px -24px var(--wk);border:1px solid var(--wk-line);object-fit:cover}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
 .seg button{padding:10px 6px;border-radius:9px;border:0;background:transparent;font-weight:700;font-size:13.5px;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--wk);color:var(--on-wk);box-shadow:0 6px 14px -8px var(--wk)}
@@ -2409,7 +2409,7 @@ function grain(c,W,H,a){for(let i=0;i<9000;i++){c.fillStyle=`rgba(255,255,255,${
 // «Постер»: тоннаж — главный герой кадра
 async function drawPoster(cv,s,handle){
   await storyFonts();cv.width=1080;cv.height=1920;const c=cv.getContext("2d"),W=1080,H=1920,P=90,{MONO,SANS,DISP}=SF,D=storyData(s),acc=D.acc;
-  c.fillStyle="#08090b";c.fillRect(0,0,W,H);
+  c.clearRect(0,0,W,H);c.fillStyle="rgba(8,9,11,.8)";c.fillRect(0,0,W,H);
   let g=c.createRadialGradient(W*.15,H*.62,0,W*.15,H*.62,W*1.1);g.addColorStop(0,acc+"38");g.addColorStop(1,acc+"00");c.fillStyle=g;c.fillRect(0,0,W,H);
   grain(c,W,H,.05);
   c.textBaseline="alphabetic";c.fillStyle="#8d94a1";c.font=`600 34px ${SANS}`;c.fillText(handle||"",P,230);c.textAlign="right";c.font=`500 32px ${MONO}`;c.fillText(`${dm(s.date)}.${s.date.slice(0,4)}`,W-P,230);c.textAlign="left";
@@ -2464,11 +2464,11 @@ async function drawStory(cv,s,theme,handle){
   const c=cv.getContext("2d"),W=1080,H=1920,P=84,acc=STORY_W[Math.min(5,s.week||1)];
   const T=theme==="accent"?{bg:acc,ink:"#0d0f13",mut:"rgba(13,15,19,.62)",card:"rgba(13,15,19,.10)",line:"rgba(13,15,19,.18)",acc:"#0d0f13",accInk:acc}
     :theme==="light"?{bg:"#f2f3f5",ink:"#111318",mut:"#5f6673",card:"#ffffff",line:"#d9dce2",acc,accInk:"#fff"}
-    :{bg:"#0d0f13",ink:"#f2f4f7",mut:"#8d94a1",card:"rgba(255,255,255,.06)",line:"rgba(255,255,255,.12)",acc,accInk:"#0d0f13"};
+    :{bg:"rgba(13,15,19,.8)",ink:"#f2f4f7",mut:"#8d94a1",card:"rgba(255,255,255,.06)",line:"rgba(255,255,255,.12)",acc,accInk:"#0d0f13"};
   const MONO="'JetBrains Mono',ui-monospace,monospace",SANS="Manrope,system-ui,sans-serif",DISP="Unbounded,'Arial Black',sans-serif";
   const st=statsOf(s),p=prevSame(s),pt=p?statsOf(p).tonnage:0,Wk=isWave(s)?tplOf(s).W[s.week]:null;
-  // фон
-  c.fillStyle=T.bg;c.fillRect(0,0,W,H);
+  // фон — слегка полупрозрачный: в сторис сквозь карточку видно фото под ней
+  c.clearRect(0,0,W,H);c.fillStyle=T.bg;c.fillRect(0,0,W,H);
   if(theme!=="accent"){const g=c.createRadialGradient(W*.92,H*.08,0,W*.92,H*.08,W*.95);g.addColorStop(0,acc+(theme==="light"?"40":"55"));g.addColorStop(1,acc+"00");c.fillStyle=g;c.fillRect(0,0,W,H);
     const g2=c.createRadialGradient(0,H,0,0,H,W*.8);g2.addColorStop(0,acc+"22");g2.addColorStop(1,acc+"00");c.fillStyle=g2;c.fillRect(0,0,W,H)}
   else{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,"rgba(255,255,255,.18)");g.addColorStop(1,"rgba(0,0,0,.12)");c.fillStyle=g;c.fillRect(0,0,W,H)}
