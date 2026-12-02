@@ -877,6 +877,26 @@ button.plate[data-now="1"] small::after{content:" •";color:var(--wk)}
 .h-acts button.d,.h-acts button.d svg{color:#ff5a4e}
 .h-acts button:active{transform:scale(.96)}
 .fx{display:flex;flex-direction:column;gap:8px;margin:4px 0 2px}
+.str-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}.str-card select{width:100%}
+.dl-card{border-color:color-mix(in srgb,#ffc414 55%,var(--line));display:flex;flex-direction:column;gap:8px}.dl-card p{margin:0;font-size:14px;line-height:1.45}
+.meas .ms-h{display:flex;flex-direction:column;gap:4px}.meas .ms-h b{font-size:17px}.ms-due{color:var(--hold,#ffc414);font-size:12px;font-weight:700}
+.ms-in{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.ms-in label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600}.ms-in input{width:100%}
+.ms-chips{display:flex;gap:6px;flex-wrap:wrap}.ms-chip{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 10px;border-radius:11px;border:1px solid var(--line);background:var(--surface-2);color:inherit;font:inherit}
+.ms-chip span{font-size:11px;color:var(--muted)}.ms-chip b{font-size:15px}.ms-chip small{font-size:11px;font-weight:700;color:var(--muted)}.ms-chip small[data-t=down]{color:var(--leaf)}.ms-chip small[data-t=up]{color:#ff9a4e}
+.ms-chip[aria-pressed=true]{border-color:var(--wk);box-shadow:inset 0 0 0 1px var(--wk)}
+.ph{display:flex;flex-direction:column;gap:10px;margin-top:6px}.ph-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ph-slot{position:relative;aspect-ratio:3/4;border-radius:12px;border:1px dashed var(--line);background:var(--surface-2);overflow:hidden;padding:0;color:var(--muted);display:grid;place-items:center}
+.ph-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ph-slot small{position:absolute;left:0;right:0;bottom:0;padding:4px;font-size:11px;font-weight:700;background:linear-gradient(transparent,rgba(0,0,0,.65));color:#fff}
+.ph-plus{font-size:26px;line-height:1}.ph-seg{grid-template-columns:repeat(3,1fr)}
+.ph-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ph-two figure{margin:0;display:flex;flex-direction:column;gap:6px}.ph-two img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:var(--surface-2)}.ph-two select{width:100%}
+.fx-mine{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+.fx-mh{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.fx-mh .link{font-size:13px;text-transform:none;letter-spacing:0}
+.fx-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.fx-chips::-webkit-scrollbar{display:none}
+.fx-chip{flex:none;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;max-width:170px;padding:8px 12px;border-radius:12px;border:1px solid var(--g-edge,var(--line));background:var(--g-card,var(--surface-2));color:inherit;font:inherit;text-align:left}
+.fx-chip b{font-size:13px;max-width:146px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fx-chip span{font-size:12px;color:var(--muted)}
+.fx-chip i{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#ff5a4e;color:#fff;font-style:normal;font-size:13px;line-height:20px;text-align:center}
+.fx-chip:active{transform:scale(.97)}
 .fx-it{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--g-edge,var(--line));background:var(--g-card,var(--surface-2))}
 .fx-it{background:color-mix(in srgb,var(--leaf) 13%,var(--g-card,var(--surface-2)));border-color:color-mix(in srgb,var(--leaf) 55%,var(--line))}
 .fx-it .ml-ck{flex:none;background:linear-gradient(160deg,color-mix(in srgb,#fff 25%,var(--leaf)),var(--leaf));border-color:transparent;color:var(--on-leaf);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 12px -4px var(--leaf)}
@@ -1772,6 +1792,66 @@ function wChart(E,days){
     <div class="w-tip">${sp?`<b>${dm(sel)}</b> · ${kgF(sp.w)} кг · среднее за 7 дн. ${kgF(st)} кг`:"Нажми на точку, чтобы увидеть день"}</div>
     <div class="w-leg"><span><i class="ld"></i>взвешивание</span><span><i class="ll"></i>среднее за 7 дней</span></div>`;
 }
+// ===== Общий линейный график по датам: pts=[{d:"YYYY-MM-DD",v}]
+function lineSvg(pts,{fmtV=v=>fmt(v),label="",sel=null,act=""}={}){
+  if(pts.length<2)return "";const W=340,H=150,L=38,Rr=10,T=12,B=22,iw=W-L-Rr,ih=H-T-B;
+  const d0=pts[0].d,d1=pts[pts.length-1].d,span=Math.max(1,dayDiff(d0,d1));
+  let lo=Math.min(...pts.map(p=>p.v)),hi=Math.max(...pts.map(p=>p.v));const pad=Math.max((hi-lo)*.12,hi*.01,.5);lo-=pad;hi+=pad;
+  const x=d=>L+iw*dayDiff(d0,d)/span,y=v=>T+ih*(1-(v-lo)/(hi-lo));
+  let grid="";for(let i=0;i<=3;i++){const v=lo+(hi-lo)*i/3,yy=y(v).toFixed(1);grid+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" class="wg"/><text x="${L-6}" y="${(+yy+3.5).toFixed(1)}" class="wt" text-anchor="end">${fmtV(v)}</text>`}
+  const mid=addDays(d0,Math.round(span/2));
+  const ticks=[[d0,"start"],[mid,"middle"],[d1,"end"]].map(([d,a])=>`<text x="${x(d).toFixed(1)}" y="${H-5}" class="wt" text-anchor="${a}">${dm(d)}</text>`).join("");
+  const line=pts.map((p,i)=>`${i?"L":"M"}${x(p.d).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+  const dots=pts.map(p=>`<circle cx="${x(p.d).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${p.d===sel?5:3.2}" class="wd${p.d===sel?" on":""}"/>`).join("");
+  const hit=act?pts.map(p=>`<rect x="${(x(p.d)-8).toFixed(1)}" y="${T}" width="16" height="${ih}" fill="transparent" data-act="${act}" data-d="${p.d}" style="cursor:pointer"/>`).join(""):"";
+  return `<svg viewBox="0 0 ${W} ${H}" class="wchart" role="img" aria-label="${esc(label)}">${grid}<path d="${line}" class="wl"/>${dots}${ticks}${hit}</svg>`}
+
+// ===== Замеры (см) и фото прогресса
+const MEAS=[["waist","Талия"],["hips","Ягодицы"],["chest","Грудь"],["arm","Рука"],["thigh","Бедро"]];
+const PH_VIEWS=[["front","Спереди"],["side","Сбоку"],["back","Сзади"]];
+const measPts=k=>Object.keys(S.daily).sort().map(d=>({d,v:+((S.daily[d].meas||{})[k])||0})).filter(x=>x.v>0);
+const cmF=v=>(Math.round(v*10)/10).toString().replace(".",",");
+function photosLoad(){
+  if(!cloudOn()||S._phReq||(S.photos&&Date.now()-S.photosAt<50*60e3))return;S._phReq=1;
+  cloudApi("photolist").then(j=>{S.photos=j.photos||[];S.photosAt=Date.now();S._phReq=0;renderSafe()}).catch(e=>{S._phReq=0;S.photos=S.photos||[];S.phErr=String(e.message||e);renderSafe()})}
+function measCard(sel){
+  const m=dayDoc(sel).meas||{},k=S.measK||"waist",open=!!S.dt.meas;
+  const stats=MEAS.map(([id,n])=>{const P=measPts(id);return {id,n,P,last:P[P.length-1],first:P[0]}});
+  const w=stats[0],ch=w.last&&w.first&&w.last.d!==w.first.d?w.last.v-w.first.v:null;
+  const head=w.last?`Талия ${cmF(w.last.v)} см${ch!=null?` · ${ch<0?"−":ch>0?"+":"±"}${cmF(Math.abs(ch))} с ${dm(w.first.d)}`:""}`:"Не записаны · раз в неделю";
+  const daysSince=w.last?dayDiff(w.last.d,today()):null,due=daysSince==null||daysSince>=7;
+  let photos="";
+  if(cloudOn()&&open){photosLoad();const L=S.photos;
+    const has=(d,v)=>L&&L.find(p=>p.date===d&&p.view===v);
+    const dates=L?[...new Set(L.map(p=>p.date))].sort():[];
+    const cv=S.phView||"front",dv=dates.filter(d=>L.some(p=>p.date===d&&p.view===cv));
+    const A=S.phA&&dv.includes(S.phA)?S.phA:dv[0],Bd=S.phB&&dv.includes(S.phB)?S.phB:dv[dv.length-1];
+    const img=(d)=>{const p=has(d,cv);return p&&p.url?`<img src="${esc(p.url)}" alt="${dm(d)}" loading="lazy" onerror="S.photosAt=0">`:""};
+    photos=`<div class="ph"><div class="eyebrow">Фото · ${sel===today()?"сегодня":dm(sel)} ${qh("Снимай раз в 1–2 недели: утром, натощак, в одном месте, при одном свете и в одной позе. Тогда изменения видно честно.\n\nФото хранятся закрыто: их видишь только ты, ссылки на них живут 1 час.")}</div>
+      ${L==null?`<div class="rir">Загружаю фото…</div>`:`<div class="ph-slots">${PH_VIEWS.map(([v,n])=>{const p=has(sel,v);return `<button class="ph-slot" data-act="phpick" data-v="${v}" aria-label="${n}: ${p?"заменить":"добавить"} фото">${p&&p.url?`<img src="${esc(p.url)}" alt="">`:`<span class="ph-plus">+</span>`}<small>${n}</small></button>`}).join("")}</div>
+      ${S.phBusy?`<div class="fx-busy"><i></i>Загружаю фото…</div>`:""}
+      ${dates.length>=1?`<div class="ph-cmp"><div class="seg ph-seg" role="group" aria-label="Ракурс">${PH_VIEWS.map(([v,n])=>`<button data-act="phview" data-v="${v}" aria-pressed="${cv===v}">${n}</button>`).join("")}</div>
+        ${dv.length>=2?`<div class="ph-two"><figure>${img(A)}<figcaption><select data-in="pha" aria-label="Первое фото">${dv.map(d=>`<option value="${d}"${d===A?" selected":""}>${dm(d)}</option>`).join("")}</select></figcaption></figure><figure>${img(Bd)}<figcaption><select data-in="phb" aria-label="Второе фото">${dv.map(d=>`<option value="${d}"${d===Bd?" selected":""}>${dm(d)}</option>`).join("")}</select></figcaption></figure></div>`
+          :`<div class="rir">${dv.length?"Сравнение появится, когда будет второе фото в этом ракурсе.":"В этом ракурсе фото пока нет."}</div>`}</div>`:""}`}
+      ${S.phErr?`<div class="rir" style="color:#ff5a4e">${esc(S.phErr)}</div>`:""}
+      <input type="file" id="ph-file" accept="image/*" hidden onchange="phFile(this)"></div>`}
+  const sk=stats.find(x=>x.id===k);
+  return `<section class="card dt meas" data-open="${open?1:0}">
+    <div class="dt-sum" role="button" tabindex="0" data-act="dt" data-k="meas"><div class="ms-h"><span class="eyebrow" style="margin:0">Замеры и фото</span><b>${head}</b>${due&&w.last?`<small class="ms-due">пора замериться</small>`:""}</div></div>
+    <div class="dt-body">
+    <div class="ms-in">${MEAS.map(([id,n])=>`<label>${n}<input id="ms-${id}" inputmode="decimal" placeholder="см" value="${m[id]?cmF(m[id]):""}"></label>`).join("")}</div>
+    <button class="btn small" data-act="mssave" style="align-self:flex-start">${Object.keys(m).length?"Обновить замеры":"Записать замеры"} · ${sel===today()?"сегодня":dm(sel)}</button>
+    <p class="foot">${qh("Как мерить: утром натощак, лента без натяга, параллельно полу.\nТалия — по пупку, на выдохе.\nЯгодицы — по самой выступающей точке.\nГрудь — по соскам, руки опущены.\nРука — бицепс в самом толстом месте, рука расслаблена.\nБедро — в самом толстом месте, на правой ноге.")} Раз в неделю, утром натощак. На сушке талия часто показывает прогресс, когда вес стоит из-за воды.</p>
+    ${stats.some(x=>x.last)?`<div class="ms-chips">${stats.filter(x=>x.last).map(x=>{const c=x.first&&x.last.d!==x.first.d?x.last.v-x.first.v:null;return `<button class="ms-chip" data-act="msk" data-k="${x.id}" aria-pressed="${x.id===k}"><span>${x.n}</span><b class="num">${cmF(x.last.v)}</b>${c!=null?`<small data-t="${c<0?"down":c>0?"up":""}">${c<0?"−":c>0?"+":"±"}${cmF(Math.abs(c))}</small>`:""}</button>`}).join("")}</div>
+      ${sk&&sk.P.length>=2?lineSvg(sk.P,{fmtV:v=>cmF(Math.round(v*10)/10),label:`${sk.n}, см`}):`<div class="rir">График появится после второго замера.</div>`}`:""}
+    ${photos}
+  </div></section>`}
+window.phFile=async inp=>{const f=inp.files&&inp.files[0];inp.value="";if(!f||!S.phPick)return;const d=S.actDate||today(),v=S.phPick;
+  S.phBusy=1;S.phErr=null;render();
+  try{const jpg=await fxResize(f,1440);const j=await cloudApi("photoup",{date:d,view:v,jpg});
+    S.photos=(S.photos||[]).filter(p=>!(p.date===d&&p.view===v)).concat([{date:d,view:v,url:j.url}]);toast("Фото сохранено")}
+  catch(e){S.phErr="Не получилось загрузить: "+(e.message||e)}
+  S.phBusy=0;render()};
 function weightCard(sel){
   const S2=wStats(),E=S2.E,cur=dayDoc(sel).weight,rng=S.wRange||30,v=S2.ok?wVerdict(S2.pct):null;
   const weeks=[];for(let i=0;i<6;i++){const end=addDays(today(),-7*i),a=wAvg(E,addDays(end,-6),end);if(a)weeks.push({end,avg:a.avg,n:a.n})}
@@ -1985,10 +2065,20 @@ function mealEditor(){const E=S.mEdit,FD=allFoods(),T=planVal(E.plan),O=planVal(
     <div class="me-row"><button class="btn ghost" data-act="mecancel" style="margin:0;flex:1">Отмена</button><button class="btn" data-act="mesave" style="margin:0;flex:1">Сохранить</button></div>
   </div>`}
 // ===== Еда вне плана: фото / описание / штрихкод
-const FX_SRC={voice:"голосовое в боте · оценка ИИ",photo:"фото · оценка ИИ",text:"описание · оценка ИИ",barcode:"штрихкод · этикетка",manual:"вручную"};
+const FX_SRC={repeat:"мои продукты",voice:"голосовое в боте · оценка ИИ",photo:"фото · оценка ИИ",text:"описание · оценка ИИ",barcode:"штрихкод · этикетка",manual:"вручную"};
 function fxCloud(){return typeof cloudApi==="function"&&typeof cloudOn==="function"&&cloudOn()}
 function recalcFood(doc){const d=doc.date;S.daily[d]=doc;const auto=!doc.food||!doc.food.kcal||doc.food.src==="plan";
   if(auto){const s2=mealSum(d);if(s2.n||s2.x)doc.food={kcal:s2.k,p:s2.p,f:s2.f,c:s2.c,src:"plan"};else delete doc.food}return doc}
+// ===== Мои продукты: что часто ешь вне плана — добавить повторно в один тап
+const fxKey=x=>String(x.name||"").trim().toLowerCase().replace(/\s+/g," ");
+function fxFreq(){const m=new Map(),from=addDays(today(),-90),hide=(S.settings&&S.settings.fxHide)||[];
+  for(const d of Object.keys(S.daily).sort()){if(d<from)continue;for(const x of S.daily[d].extra||[]){const k=fxKey(x);if(!k||!(+x.k>0)||hide.includes(k))continue;
+    const o=m.get(k)||{n:0};m.set(k,{n:o.n+1,last:d,x})}}
+  return [...m.entries()].map(([k,v])=>({k,...v})).sort((a,b)=>b.n-a.n||(a.last<b.last?1:-1)).slice(0,10)}
+function fxMine(sel){const L=fxFreq();if(!L.length)return "";const ed=S.fxMineEdit;
+  return `<div class="fx-mine"><div class="fx-mh"><span>Мои продукты</span><button class="link" data-act="fxmedit">${ed?"Готово":"Изменить"}</button></div>
+    <div class="fx-chips">${L.map(o=>`<button class="fx-chip" data-act="${ed?"fxmhide":"fxrep"}" data-k="${esc(o.k)}"><b>${esc(o.x.name)}</b><span class="num">${o.x.g?Math.round(o.x.g)+" г · ":""}${Math.round(o.x.k)} ккал</span>${ed?'<i aria-hidden="true">×</i>':""}</button>`).join("")}</div>
+    ${ed?`<div class="rir">× убирает из списка. Сами записи в истории останутся.</div>`:""}</div>`}
 function extrasBlock(sel){const X=dayDoc(sel).extra||[],F=S.fx||{};
   const list=X.map(x=>F.editId===x.id?"":`<div class="fx-it"><span class="ml-ck" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.2 3L13 4.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><button class="fx-t" data-act="fxedit" data-id="${esc(x.id)}" aria-label="Изменить ${esc(x.name)}"><b>${esc(x.name)}</b><span>${x.g?Math.round(x.g)+" г · ":""}${FX_SRC[x.src]||""}${x.t?" · "+x.t:""} · изменить</span></button><span class="fx-k num">${Math.round(x.k)}<small>Б${Math.round(x.p)} Ж${Math.round(x.f)} У${Math.round(x.c)}</small></span><button class="me-x" data-act="fxdel" data-id="${esc(x.id)}" aria-label="Убрать">×</button></div>`).join("");
   let panel="";
@@ -2008,6 +2098,7 @@ function extrasBlock(sel){const X=dayDoc(sel).extra||[],F=S.fx||{};
       <div class="me-row"><button class="btn small" data-act="fxadd">${F.editId?"Сохранить":"Добавить в день"}</button><button class="link" data-act="fxcancel">Отмена</button></div></div>`}
   return `<div class="fx"><div class="eyebrow">Вне плана ${qh("Съел что-то не по плану — сфотографируй блюдо, опиши словами или отсканируй штрихкод упаковки. Всё добавленное входит в итог дня.")}</div>
     ${list}
+    ${F.mode?"":fxMine(sel)}
     ${F.mode?panel:`<div class="fx-acts"><button data-act="fxphoto">${FXI.cam}Фото</button><button data-act="fxtext">${FXI.txt}Описать</button><button data-act="fxbc">${FXI.bc}Штрихкод</button></div>`}
     <input type="file" id="fx-file" accept="image/*" capture="environment" hidden onchange="fxFile(this,'photo')">
     <input type="file" id="fx-bcfile" accept="image/*" capture="environment" hidden onchange="fxFile(this,'barcode')">
@@ -2055,6 +2146,11 @@ function fxHandle(a,b){
     const d=S.actDate||today(),doc={...dayDoc(d)},eid=S.fx.editId;
     if(eid){doc.extra=(doc.extra||[]).map(y=>y.id===eid?{...y,...x,id:y.id,t:y.t}:y)}else doc.extra=[...(doc.extra||[]),x];recalcFood(doc);S.fx=null;
     saveDay(doc).then(()=>{render();toast(eid?`Сохранено: ${Math.round(x.k)} ккал`:`Добавлено: ${Math.round(x.k)} ккал`)});return true}
+  if(a==="fxrep"){const o=fxFreq().find(v=>v.k===b.dataset.k);if(!o)return true;const d=S.actDate||today(),doc={...dayDoc(d)},y=o.x;
+    const x={id:Date.now().toString(36),name:y.name,g:y.g||0,k:+y.k||0,p:+y.p||0,f:+y.f||0,c:+y.c||0,src:"repeat",t:new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})};if(y.per)x.per=y.per;
+    doc.extra=[...(doc.extra||[]),x];recalcFood(doc);saveDay(doc).then(()=>{render();toast(`Добавлено: ${y.name} · ${Math.round(x.k)} ккал`)});return true}
+  if(a==="fxmedit"){S.fxMineEdit=!S.fxMineEdit;render();return true}
+  if(a==="fxmhide"){const st={...(S.settings||{})};st.fxHide=[...new Set([...(st.fxHide||[]),b.dataset.k])];S.settings=st;saveSettings().then(render);return true}
   if(a==="fxdel"){const d=S.actDate||today(),doc={...dayDoc(d)};doc.extra=(doc.extra||[]).filter(x=>x.id!==b.dataset.id);if(!doc.extra.length)delete doc.extra;recalcFood(doc);saveDay(doc).then(render);return true}
   return false}
 function goalNums(d){const T=foodTarget(d),mid=v=>Array.isArray(v)?Math.round((v[0]+v[1])/2):Math.round(+v||0);return {k:mid(T.kcal),p:mid(T.p),f:mid(T.f),c:mid(T.c),w:T.w}}
@@ -2147,6 +2243,7 @@ function vActivity(){
   return `<h1 data-accent style="font:700 22px var(--display)">Тело и активность</h1>
   <div class="datebar"><button data-act="actd" data-d="-1" aria-label="Предыдущий день">‹</button><b>${lbl}</b><button data-act="actd" data-d="1" aria-label="Следующий день" ${sel>=t?"disabled":""}>›</button></div>
   ${weightCard(sel)}
+  ${measCard(sel)}
   ${sel===t?kcalAdjCard():""}
   ${mealsCard(sel)}
   <section class="card" style="display:flex;flex-direction:column;gap:12px">
@@ -2949,6 +3046,44 @@ function cycleDial(pos,vw){
       <text x="332" y="${y}" text-anchor="end" class="dial-c" style="${cur?`fill:${C(w)}`:""}">${cnt[w]}/${ND}</text></g>`});
   return `<div class="cdial"><svg viewBox="0 0 340 ${NW>5?184:168}" width="100%" role="img" aria-label="Циферблат цикла: ${done} из ${TOT} тренировок${NW>5?`, показаны недели ${h0+1}–${h0+3}`:""}"><defs><linearGradient id="dialSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dee5"/><stop offset=".5" stop-color="#7d858f"/><stop offset="1" stop-color="#3a4048"/></linearGradient></defs>${s}</svg></div>`;
 }
+// ===== Графики силы: расчётный 1ПМ по каждой тренировке (Эпли, с учётом повторов в запасе), все циклы
+function strengthData(){const by={};
+  for(const ss of S.sessions){if(!isWave(ss))continue;const dl=ss.week>=((ss.nw||5)===6?6:5);
+    for(const e of ss.exercises||[]){let best=0,top=null;for(const st of e.sets||[]){const kg=+st.kg||0,r=+st.reps||0;if(!(kg>0&&r>0&&r<=20))continue;const v=e1rm(kg,r+(+st.rir||0));if(v>best){best=v;top=st}}
+      if(!best)continue;const o=by[e.id]||(by[e.id]={id:e.id,name:e.name,pts:[]});o.pts.push({d:ss.date.slice(0,10),v:Math.round(best*10)/10,top,dl,c:ss.cycle||2})}}
+  const out=Object.values(by).map(o=>{o.pts.sort((a,b)=>a.d.localeCompare(b.d));const seen={};o.pts=o.pts.filter(p=>seen[p.d]?(seen[p.d].v<p.v&&Object.assign(seen[p.d],p),false):(seen[p.d]=p,true));
+    const ex=Object.values(PLAN).flatMap(D=>D.ex).find(x=>x.id===o.id||o.id.startsWith(x.id+"~"));o.base=!!ex&&ex.type==="base";o.cur=!!ex;return o}).filter(o=>o.pts.filter(p=>!p.dl).length>=2);
+  return out.sort((a,b)=>(b.cur-a.cur)||(b.base-a.base)||(b.pts.length-a.pts.length))}
+function strengthCard(){const L=strengthData();if(!L.length)return "";
+  const o=L.find(x=>x.id===S.strId)||L[0],P=o.pts.filter(p=>!p.dl),f=P[0],l=P[P.length-1],best=P.reduce((a,p)=>p.v>a.v?p:a,P[0]);
+  const ch=(l.v-f.v)/f.v*100,sel=S.strSel&&P.find(p=>p.d===S.strSel),sp=sel||l;
+  return `<section class="card str-card" style="display:flex;flex-direction:column;gap:10px">
+    <div class="eyebrow">Сила · расчётный максимум ${qh("Расчётный 1ПМ — сколько ты поднял бы на 1 раз, если судить по лучшему подходу тренировки: вес × (1 + (повторы + повторы в запасе) ÷ 30).\n\nРазгрузочные недели не учитываются — там вес снижен специально.\n\nРост на 1–3% за 1–2 месяца у тренированного человека — хороший результат, особенно на сушке.")}</div>
+    <select data-in="strid" aria-label="Упражнение">${L.map(x=>`<option value="${esc(x.id)}"${x.id===o.id?" selected":""}>${esc(x.name)}${x.base?" · база":""}</option>`).join("")}</select>
+    <div class="str-top"><div><div class="w-big num">${fmt(Math.round(l.v))}<small> кг</small></div><div class="rir">сейчас · рекорд ${fmt(Math.round(best.v))} кг (${dm(best.d)})</div></div>
+      <div class="w-chg" data-t="${ch>=0?"up":"warn"}"><b>${ch>=0?"↑ +":"↓ −"}${fmt(Math.abs(Math.round(ch*10)/10))}%</b><small>с ${dm(f.d)}</small></div></div>
+    ${lineSvg(P,{fmtV:v=>String(Math.round(v)),label:`${o.name}: расчётный 1ПМ, кг`,sel:sp.d,act:"strsel"})}
+    <div class="w-tip"><b>${dm(sp.d)}</b> · лучший подход ${fmt(sp.top.kg)}×${sp.top.reps}${sp.top.rir!=null?` (запас ${sp.top.rir})`:""} → ≈${fmt(Math.round(sp.v))} кг · цикл ${sp.c}</div>
+  </section>`}
+
+// ===== Ранняя разгрузка: готовность ниже 80% две тренировки подряд или падают рабочие веса
+function deloadHint(pos){
+  if(pos.done||pos.week>=DLW||CYCLE.n==null)return null;const wk=S.sessions.filter(s=>isWave(s)&&(s.cycle||2)===CYCLE.n&&s.week<DLW);if(wk.length<3)return null;
+  if(S.settings&&S.settings.deloadSkip===CYCLE.n+":"+wk[0].id)return null;
+  const low=wk.slice(0,2).filter(s=>s.readiness&&s.readiness.score!=null&&s.readiness.score<80);
+  const drop=s=>{let n=0,d=0;for(const e of s.exercises||[]){const ex=PLAN[s.day]&&PLAN[s.day].ex.find(x=>x.id===e.id);if(!ex||ex.type!=="base")continue;
+      const prev=wk.find(p=>p!==s&&p.date<s.date&&(p.exercises||[]).some(x=>x.id===e.id));if(!prev)continue;
+      const bm=x=>Math.max(0,...(x.sets||[]).map(st=>+st.kg>0&&+st.reps>0?e1rm(+st.kg,+st.reps+(+st.rir||0)):0));
+      const a=bm(e),b=bm(prev.exercises.find(x=>x.id===e.id));if(!a||!b)continue;n++;if(a<b*.97)d++}
+    return n>0&&d/n>=.5};
+  const falling=wk.slice(0,2).every(drop);
+  if(low.length<2&&!falling)return null;
+  return {why:[low.length>=2?`готовность ${low.map(s=>s.readiness.score+"%").reverse().join(" и ")} две тренировки подряд`:"",falling?"рабочие веса в базе падают вторую тренировку подряд":""].filter(Boolean).join(", "),last:wk[0].id}}
+function deloadCard(pos){const h=deloadHint(pos);if(!h)return "";
+  return `<section class="card dl-card"><div class="eyebrow">Похоже, накопилась усталость</div>
+    <p>${esc(h.why[0].toUpperCase()+h.why.slice(1))}. Это частый признак того, что восстановление не успевает за нагрузкой, особенно на сушке. Разгрузка на неделю раньше обычно возвращает силу быстрее, чем попытки дожать.</p>
+    <p class="rir">Если начать сейчас, оставшиеся тяжёлые тренировки этого цикла пропустятся, а после разгрузки можно запускать следующий цикл. Если причина разовая (недосып, болезнь, мало еды) — просто продолжай.</p>
+    <div class="me-row"><button class="btn small" data-act="dlgo">Начать разгрузку</button><button class="link" data-act="dlskip">Продолжить по плану</button></div></section>`}
 function vHome(pos){return (typeof loginGate==="function"?loginGate():"")+vHome0(pos)}
 function vHome0(pos){
   if(S.store==="loading") return `<div class="empty">Загружаю твои тренировки…</div>`;
@@ -2991,6 +3126,7 @@ function vHome0(pos){
     ${(()=>{const pv=goalNums(today());return `<div class="nutri"><span>Питание: <b>${pv.k.toLocaleString("ru-RU")} ккал</b></span><span class="num">Б ${pv.p} · Ж ${pv.f} · У ${pv.c}</span></div>`})()}
   </section>
   ${alert}
+  ${S.draft?"":deloadCard(pos)}
   <section class="card next${vw!==pos.week?" neu":""}">
     <div class="eyebrow">${has?"Тренировка в процессе":pos.done?"Цикл завершён":"Следующая · "+when}</div>
     <h2 style="margin-top:8px">${esc((has?PLAN[S.draft.day]:d).title)}</h2>
@@ -3104,7 +3240,7 @@ function vHistory(){
     const tag=`Ц${s.cycle||2} · Н${s.week}`;
     return `<div class="card hist-item dt" data-open="${S.dt["h-"+s.id]?1:0}" style="--c:${wc(s.week,s.nw||5)};--wk:${wc(s.week,s.nw||5)}"><div class="dt-sum" role="button" tabindex="0" data-act="dt" data-k="h-${esc(s.id)}"><div><div class="t">${esc(TITLES[s.day]||s.day)}</div><div class="d num">${dm(s.date)}.${s.date.slice(0,4)} · ${Math.round(tonnage(s)).toLocaleString("ru-RU")} кг${s.back!=null?` · поясница ${s.back}/10`:""}</div></div><span class="wchip" data-w="${s.week}" style="--c:${wc(s.week,s.nw||5)}">${tag}</span></div><div class="dt-body hist-body">${body+del}</div></div>`;
   }).join("");
-  return `<h1 data-accent style="font:700 22px var(--display)">История</h1>${items}`;
+  return `<h1 data-accent style="font:700 22px var(--display)">История</h1>${strengthCard()}${items}`;
 }
 
 function vHistEdit(){
@@ -3288,6 +3424,17 @@ document.addEventListener("click",ev=>{
   else if(a==="lkskip"){S.noCloud=1;render()}
   else if(a==="rkcopy"){const v=$("#rk-key").value;try{navigator.clipboard.writeText(v).then(()=>toast("Ключ скопирован"),()=>{$("#rk-key").select();toast("Выдели и скопируй вручную")})}catch(e){$("#rk-key").select()}}
   else if(a==="hkcopy"){const v=$("#hk-url").value;try{navigator.clipboard.writeText(v).then(()=>toast("Ссылка скопирована"),()=>{$("#hk-url").select();toast("Выдели и скопируй вручную")})}catch(e){$("#hk-url").select()}}
+  else if(a==="strsel"){S.strSel=b.dataset.d;render()}
+  else if(a==="dlgo"){const v={day:SEQ[0],week:DLW};(async()=>{try{if(S.store==="db")await S.db.doc("meta/position").set(v);else{ls.set("meso-pos",v);S.override=v}
+      S.override=v;S.hw=null;render();window.scrollTo(0,0);toast("Следующая тренировка — разгрузка")}catch(e){toast("Не удалось сохранить")}})()}
+  else if(a==="dlskip"){const h=deloadHint(position());const st={...(S.settings||{})};if(h)st.deloadSkip=CYCLE.n+":"+h.last;S.settings=st;saveSettings().then(()=>{render();toast("Ок, продолжаем по плану")})}
+  else if(a==="mssave"){const d=S.actDate||today(),m={};let bad=0;
+    for(const [id] of MEAS){const r=String($("#ms-"+id).value||"").replace(",",".").trim();if(!r)continue;const v=parseFloat(r);if(!(v>=10&&v<=250)){bad=1;continue}m[id]=Math.round(v*10)/10}
+    if(bad){toast("Впиши сантиметры, например 84,5");return}
+    const doc={...dayDoc(d)};if(Object.keys(m).length)doc.meas=m;else delete doc.meas;saveDay(doc).then(()=>{render();toast(Object.keys(m).length?"Замеры сохранены":"Замеры удалены")})}
+  else if(a==="msk"){S.measK=b.dataset.k;render()}
+  else if(a==="phpick"){S.phPick=b.dataset.v;const i=$("#ph-file");if(i)i.click()}
+  else if(a==="phview"){S.phView=b.dataset.v;render()}
   else if(a==="wsave"){const d=S.actDate||today(),v=parseFloat(String($("#w-in").value).replace(",","."));
     if(!(v>=30&&v<=250)){toast("Впиши вес в кг, например 82,4");return}
     saveDay({...dayDoc(d),weight:Math.round(v*10)/10}).then(()=>{S.wSel=d;render();toast(`Вес ${kgF(v)} кг записан`)})}
@@ -3405,6 +3552,8 @@ function onIn(ev){
   const t=ev.target,k=t.dataset.in;if(!k)return;
   if(k==="rqtext"){if(S.ready)S.ready.text=t.value;return}
   if(k==="pe"){peInput(t);return}
+  if(k==="strid"){S.strId=t.value;S.strSel=null;render();return}
+  if(k==="pha"||k==="phb"){S[k==="pha"?"phA":"phB"]=t.value;render();return}
   if(k==="nfh"){const st={...(S.settings||{})};st.notify={...nfCfg(),[t.dataset.k]:+t.value};S.settings=st;saveSettings().then(()=>toast("Сохранено"));return}
   if(k==="ob"&&S.ob){S.ob.a[t.dataset.k]=t.value;clearTimeout(onIn.obT);onIn.obT=setTimeout(()=>{const id=t.id,pos=t.selectionStart;render();const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}},700);return}
   if(k==="obc"&&S.ob){S.ob.consent=t.checked;render();return}
