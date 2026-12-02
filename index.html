@@ -1228,11 +1228,15 @@ function defCycleStart(){const st=S&&S.settings,c=st&&st.consent;
   const ws=(S&&S.sessions||[]).filter(isWave).map(x=>String(x.date||"").slice(0,10)).filter(Boolean).sort();
   if(ws[0]&&(!base||ws[0]<base))base=ws[0];
   if(!base)base=st&&st.program?today():"2026-10-11";
-  const d=new Date(base+"T12:00:00");d.setDate(d.getDate()-d.getDay());return iso(d)}
+  const d=new Date(base+"T12:00:00");d.setDate(d.getDate()-((d.getDay()-dow0()+7)%7));return iso(d)}
+// Неделя цикла начинается в день недели первой тренировки программы (у Push в воскресенье — с воскресенья, у Legs в среду — со среды)
+const dow0=()=>{const d=SEQ[0]&&PLAN[SEQ[0]];return d?(+d.dow||0):0};
+function alignStart(st){const x=new Date(st+"T12:00:00");return addDays(st,(dow0()-x.getDay()+7)%7)}
+const dayOff=day=>((+PLAN[day].dow||0)-dow0()+7)%7;
 function applyCycle(doc){
   CYCLE_DOC=doc&&doc.n?doc:null;
   const c=CYCLE_DOC||{n:(S&&S.sessions||[]).some(x=>isWave(x)&&!x.cycle)?2:1,start:defCycleStart()},nw=c.nw===6?6:5;
-  CYCLE={n:c.n,start:c.start,end:addDays(c.start,(nw-1)*7+5)};
+  {const a=alignStart(c.start);CYCLE={n:c.n,start:a,end:addDays(a,(nw-1)*7+Math.max(5,...SEQ.map(dayOff)))}};
   if(nw!==NW){setTpl(nw);if(!(S.settings&&S.settings.program)){PROG_SIG="";loadProgram(null);return}}
   for(const d of SEQ)for(const ex of PLAN[d].ex){
     const k=(CYCLE_DOC&&CYCLE_DOC.kgs&&CYCLE_DOC.kgs[d]&&CYCLE_DOC.kgs[d][ex.id])||BASE_KG[d][ex.id];
@@ -1269,7 +1273,7 @@ const isWave=s=>s.program==="wave";
 const isDeload=s=>isWave(s)?s.week===(s.nw||5):s.week===4;
 
 // ===== Календарь цикла: Вс Push · Пн Pull · Ср Ноги · Чт Руки
-const slotDate=(week,day)=>addDays(CYCLE.start,(week-1)*7+PLAN[day].dow);
+const slotDate=(week,day)=>addDays(CYCLE.start,(week-1)*7+dayOff(day));
 const weekOf=d=>Math.min(NW,Math.max(1,Math.floor((new Date(d+"T12:00:00")-new Date(CYCLE.start+"T12:00:00"))/864e5/7)+1));
 const logged=(week,day)=>S.sessions.find(s=>isWave(s)&&(s.cycle||2)===CYCLE.n&&s.week===week&&s.day===day);
 // Пропуск: тренировку недели не сделали, а уже сделана следующая по порядку — или неделя закончилась (суббота прошла).
